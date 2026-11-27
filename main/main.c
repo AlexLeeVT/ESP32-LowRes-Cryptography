@@ -12,6 +12,7 @@
 
 // ESP32 Hardware Libraries
 #include "esp_log.h"
+#include "esp_timer.h"
 
 // ESP32 WIFI Libs
 #include "nvs_flash.h"
@@ -36,6 +37,8 @@ static uint8_t BROADCAST_MAC[ESP_NOW_ETH_ALEN] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 
 
 static const char *TAG = "ESPNOW";
 static const uint8_t WIFI_CHANNEL = 7; // WiFi channel to communicate over
+
+static size_t baseline_heap;
 
 static QueueHandle_t s_espnow_queue = NULL; // event prod-con queue
 
@@ -126,6 +129,7 @@ Return:
 */
 static esp_err_t init_espnow()
 {
+
     // initialize event producer-consumer queue
     s_espnow_queue = xQueueCreate(ESPNOW_QUEUE_SIZE, sizeof(espnow_event_t));
     if (s_espnow_queue == NULL)
@@ -151,6 +155,7 @@ static esp_err_t init_espnow()
 }
 
 static void prime_radio(espnow_communication_params_t *params) { 
+    baseline_heap = heap_caps_get_free_size(MALLOC_CAP_8BIT);
     ESP_ERROR_CHECK( esp_now_send(params->espnow_peer_addr, params->hello_packet, CRYPT_HELLO_LEN) );
 }
 
@@ -237,7 +242,7 @@ static void process_send_event(espnow_communication_params_t *params, espnow_eve
             break;
 
         case SESSION_OK:
-            ESP_LOGI("process_send_event()::SESSION_OK", "Hello from session ok send");
+            // ESP_LOGI("process_send_event()::SESSION_OK", "Hello from session ok send");
             // encrypt the message
             // send the ciphertext
             
@@ -258,6 +263,10 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
 {
     espnow_crypto_state_t *state = &params->espnow_crypto_state;
     uint8_t *peer_mac = params->espnow_peer_addr;
+
+    static uint64_t current_time_us = 0;
+    static uint64_t last_time_us = 0;
+    static uint64_t msg_count = 1; // client automatically sends one packet to begin the ping pong
 
     // get data
     if (recv == NULL || recv->data == NULL ||
@@ -373,13 +382,14 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
 
             esp_now_send(params->espnow_peer_addr, params->encrypted_packet, params->encrypted_len);
 #endif
-
+            last_time_us = esp_timer_get_time();
 
             break;
 
         case SESSION_OK:
+
             // decrypt the message with the shared key.
-            ESP_LOGI("process_recv_event()::SESSION_OK", "Decrypt debug message");
+            // ESP_LOGI("process_recv_event()::SESSION_OK", "Decrypt debug message");
 
             uint64_t incoming_counter =
                 params->session.incoming_counter_initialized
@@ -397,29 +407,52 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
                 &params->decrypted_len
             );
 
-            ESP_LOGI("process_recv_event::SESSION_OK", "Data: %s", decrypted_message);
+            // throughput 
+// #if defined(RADIO_CLIENT)
+//             if((esp_timer_get_time() - last_time_us) >= 1000000) {
+//                 last_time_us= esp_timer_get_time();
+
+//                 ESP_LOGI("process_recv_event()::SESSON_OK", "Throughput: %lld msg/s", (long long) msg_count);
+//                 msg_count = 0;
+//             }
+// #endif
+
+            // stop timer
+            // current_time_us = esp_timer_get_time();
+            // uint64_t elapsed_time = (current_time_us - last_time_us) / 1000;
+            // ESP_LOGI("process_recv_event::SESSION_OK", "Time Elapsed: %lld ms", (long long) elapsed_time);
+
+            // ESP_LOGI("process_recv_event::SESSION_OK", "Data: %s", decrypted_message);
 
             if (ret == 0)
             {
+                msg_count += 1;
+                // start timer
+                // last_time_us = esp_timer_get_time();
 
-            // ping pong the data
-            crypt_data_encrypt(
-                &params->session,
-                params->session.outgoing_counter_initialized
-                    ? params->session.last_outgoing_counter + 1
-                    : 1,
+                // ping pong the data
+                crypt_data_encrypt(
+                    &params->session,
+                    params->session.outgoing_counter_initialized
+                        ? params->session.last_outgoing_counter + 1
+                        : 1,
 #if defined (RADIO_CLIENT)
-                (const uint8_t *) "Hello from Client",
+                    (const uint8_t *) "Hello from Client",
 #elif defined (RADIO_SERVER)
-                (const uint8_t *) "Hello from Server",
+                    (const uint8_t *) "Hello from Server",
 #endif
-                PLAINTEXT_LEN,
-                params->encrypted_packet,
-                sizeof(params->encrypted_packet),
-                &params->encrypted_len
-            );
+                    PLAINTEXT_LEN,
+                    params->encrypted_packet,
+                    sizeof(params->encrypted_packet),
+                    &params->encrypted_len
+                );
 
-            esp_now_send(params->espnow_peer_addr, params->encrypted_packet, params->encrypted_len);
+                // size_t free_now = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+                // size_t peak_used = baseline_heap - free_now;
+
+                // ESP_LOGI("proc_recv_event()::SESSION_OK", "Heap: %d", (baseline_heap - free_now) / );
+                
+                esp_now_send(params->espnow_peer_addr, params->encrypted_packet, params->encrypted_len);
             }
 
             break;
