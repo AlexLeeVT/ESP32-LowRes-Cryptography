@@ -155,25 +155,6 @@ static void prime_radio(espnow_communication_params_t *params) {
 }
 
 /*
-shutdown espnow if we run into any issues.
-*/
-// static void espnow_deinit(espnow_data_t *p_send_param)
-// {
-//     espnow_event_t evt;
-
-//     while (xQueueReceive(s_espnow_queue, &evt, 0) == pdTRUE)
-//     {
-//         if (evt.id == ESPNOW_RECV_CB_EVT)
-//         {
-//             free(evt.info.recv_cb.data);
-//         }
-//     }
-//     vQueueDelete(s_espnow_queue);
-//     s_espnow_queue = NULL;
-//     esp_now_deinit();
-// }
-
-/*
 This task consumes available work and processes the data accordingly
 */
 #ifdef RADIO_SERVER
@@ -261,7 +242,7 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
 
     // get data
     if (recv == NULL || recv->data == NULL ||
-        recv->data_len <= 0 || recv->data_len > ESP_NOW_MAX_DATA_LEN) { 
+        recv->data_len <= 0 || recv->data_len > ESP_NOW_MAX_DATA_LEN_V2) { 
             return; 
     }
 

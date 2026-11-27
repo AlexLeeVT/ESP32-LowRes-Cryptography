@@ -10,8 +10,9 @@
 // cryptography includes
 #include "crypto_main.h"
 
-#define RADIO_CLIENT
-// #define RADIO_SERVER
+/* Radio Role */
+// #define RADIO_CLIENT
+#define RADIO_SERVER
 
 // hardware macros
 #define HIGH 1
@@ -23,7 +24,9 @@
 // espnow macros
 #define ESPNOW_QUEUE_SIZE 6
 #define IS_BROADCAST_ADDR(addr) (memcmp(addr, BROADCAST_MAC, ESP_NOW_ETH_ALEN) == 0)
-#define PLAINTEXT_LEN 32
+
+// espnow packet definitions
+#define PLAINTEXT_LEN 250
 #define ENCRYPTED_PACKET_SIZE CRYPT_DATA_FIXED_LEN + PLAINTEXT_LEN + CRYPT_TAG_LEN
 
 /**
