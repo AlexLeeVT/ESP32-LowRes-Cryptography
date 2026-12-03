@@ -110,6 +110,12 @@ typedef struct
     espnow_event_info_t info;
 } espnow_event_t;
 
+/**
+ * @brief 
+    ESPNOW_DATA_BROADCAST,
+    ESPNOW_DATA_UNICAST,
+    ESPNOW_DATA_MAX,
+ */
 typedef enum
 {
     ESPNOW_DATA_BROADCAST,
@@ -119,6 +125,9 @@ typedef enum
 
 /*------------------------------------------- CRYPTOGRAPIC DATA AND PRIMITAVES ----------------------------------------------------*/
 
+/**
+ * @brief States to control 
+ */
 typedef enum
 {
     AWAIT,

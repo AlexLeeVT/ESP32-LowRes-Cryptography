@@ -214,7 +214,6 @@ static void process_send_event(espnow_communication_params_t *params, espnow_eve
                 ESP_LOGI("process_send_event()::AUTH", ".");
             }
 
-
             break;
 
         case SESSION_OK:
@@ -226,10 +225,6 @@ static void process_send_event(espnow_communication_params_t *params, espnow_eve
 
         default:
     }
-
-    //   case SESSION_OK
-    //       encrypt message
-    //       send unicast
 }
 
 /**
@@ -240,7 +235,7 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
     espnow_crypto_state_t *state = &params->espnow_crypto_state;
     uint8_t *peer_mac = params->espnow_peer_addr;
 
-    // get data
+    // get data, return if size is out of bounds
     if (recv == NULL || recv->data == NULL ||
         recv->data_len <= 0 || recv->data_len > ESP_NOW_MAX_DATA_LEN_V2) { 
             return; 
@@ -340,6 +335,7 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
             // send a single SESSION_OK packet
 
 #if defined(RADIO_CLIENT)
+            // encrypt data once to begin ping pong
             crypt_data_encrypt(
                 &params->session,
                 params->session.outgoing_counter_initialized
@@ -354,8 +350,6 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
 
             esp_now_send(params->espnow_peer_addr, params->encrypted_packet, params->encrypted_len);
 #endif
-
-
             break;
 
         case SESSION_OK:
@@ -367,6 +361,7 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
                     ? params->session.last_incoming_counter + 1
                     : 1;
 
+            
             uint8_t decrypted_message[PLAINTEXT_LEN];
             int ret = crypt_data_decrypt(
                 &params->session,
@@ -383,26 +378,25 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
             if (ret == 0)
             {
 
-            // ping pong the data
-            crypt_data_encrypt(
-                &params->session,
-                params->session.outgoing_counter_initialized
-                    ? params->session.last_outgoing_counter + 1
-                    : 1,
+                // ping pong the data
+                crypt_data_encrypt(
+                    &params->session,
+                    params->session.outgoing_counter_initialized
+                        ? params->session.last_outgoing_counter + 1
+                        : 1,
 #if defined (RADIO_CLIENT)
-                (const uint8_t *) "Hello from Client",
+                    (const uint8_t *) "Hello from Client",
 #elif defined (RADIO_SERVER)
-                (const uint8_t *) "Hello from Server",
+                    (const uint8_t *) "Hello from Server",
 #endif
-                PLAINTEXT_LEN,
-                params->encrypted_packet,
-                sizeof(params->encrypted_packet),
-                &params->encrypted_len
-            );
+                    PLAINTEXT_LEN,
+                    params->encrypted_packet,
+                    sizeof(params->encrypted_packet),
+                    &params->encrypted_len
+                );
 
-            esp_now_send(params->espnow_peer_addr, params->encrypted_packet, params->encrypted_len);
+                esp_now_send(params->espnow_peer_addr, params->encrypted_packet, params->encrypted_len);
             }
-
             break;
 
         default:
