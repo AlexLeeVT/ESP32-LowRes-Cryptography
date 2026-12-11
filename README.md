@@ -110,18 +110,31 @@ All performance numbers in the report come from a separate ESP-IDF project, `ben
 ```
 git clone https://github.com/AlexLeeVT/ESP32-LowRes-Cryptography.git
 ```
-2. Open in VSCode
+2. Open the project in VSCode
+3. Open the command palette and run
 ```
-cd ESP32-LowRes-Cryptography
+>ESP-IDF: Run idf.py reconfigure Task
 ```
 ```
-code .
+>ESP-IDF: Add VS Code Configuration Folder
 ```
-3. Generate two private public key pairs. 
+4. In the toolbar at the bottom, instead of `esp32` select `esp32-s3` with the built-in JTAG confugration.
+5. In the main.h file, choose the radio role as a `CLIENT` or `SERVER`.
+6. Generate two private public key pairs. 
 - [ ] TODO: Have @yvvychen fill in cryptographic generation of keys
+7. Place them in the main.h file under `device_private_key` as an array of hexidecimals.
 ## Data / Testbed
-
+There are no datasets used in this project.
 ## How to Run
+1. Configure one device as the `RADIO_CLIENT`.
+2. Select the first device's port then click the build, flash, and monitor button.
+3. Repeat with `RADIO_SERVER`
+4. To get the best result, have both devices unplugged
+5. Then, plug in the server device and monitor it by clicking the monitor button.
+6. Plug in the client server and see the results from the server.
+
+Alternatively, use a client like MobaXTERM for monitoring the devices.
+
 ## Reproducing Results
 **From the saved logs (no hardware needed).** Run from the repository root:
 
@@ -164,8 +177,9 @@ In `main.h` configure the embedded device as a `SERVER` or `CLIENT` by defining 
 `#define RADIO_CLIENT`
 OR
 `#define RADIO_SERVER`
-## Ethics / Legal Statement (if applicable)
 ## Known Issues and Acknowledgments
 Public key infrastructure (PKI) is out of scope for this project. Instead, keys are provided directly to the device and stored in RAM for use by the cryptographic libraries.
+
+OpenAI used to aid in bugfixing of the main.h and main.c files.
 
 - [ ] TODO: Add references to NIST and library references.

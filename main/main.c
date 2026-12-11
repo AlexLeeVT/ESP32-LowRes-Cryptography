@@ -218,9 +218,6 @@ static void process_send_event(espnow_communication_params_t *params, espnow_eve
 
         case SESSION_OK:
             ESP_LOGI("process_send_event()::SESSION_OK", "Hello from session ok send");
-            // encrypt the message
-            // send the ciphertext
-            
             break;
 
         default:
