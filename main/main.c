@@ -12,6 +12,11 @@
 
 // ESP32 Hardware Libraries
 #include "esp_log.h"
+#ifdef RUN_BENCHMARKS
+#include "esp_timer.h"
+#include "esp_heap_caps.h"
+#include <inttypes.h>
+#endif
 
 // ESP32 WIFI Libs
 #include "nvs_flash.h"
@@ -38,6 +43,105 @@ static const char *TAG = "ESPNOW";
 static const uint8_t WIFI_CHANNEL = 7; // WiFi channel to communicate over
 
 static QueueHandle_t s_espnow_queue = NULL; // event prod-con queue
+
+#ifdef RUN_BENCHMARKS
+#define BENCH_REPORT_EVERY 100
+
+// Accessed only from radio_task; one encrypted message is in flight at a time.
+static int64_t bench_peer_added_us;
+static int64_t bench_last_tx_us;
+static int64_t bench_first_echo_us;
+static uint64_t bench_echoes;
+static uint64_t bench_rtt_sum_us;
+static uint32_t bench_rtt_count;
+static int64_t bench_rtt_min_us = INT64_MAX;
+static int64_t bench_rtt_max_us;
+static size_t bench_peak_encrypt_heap_bytes;
+static size_t bench_encrypt_free_before;
+static bool bench_heap_monitor_active;
+
+static void bench_peer_added(void)
+{
+    bench_peer_added_us = esp_timer_get_time();
+    bench_last_tx_us = 0;
+    bench_first_echo_us = 0;
+    bench_echoes = 0;
+    bench_rtt_sum_us = 0;
+    bench_rtt_count = 0;
+    bench_rtt_min_us = INT64_MAX;
+    bench_rtt_max_us = 0;
+    bench_peak_encrypt_heap_bytes = 0;
+}
+
+static void bench_encrypt_begin(void)
+{
+    bench_encrypt_free_before = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+    bench_heap_monitor_active =
+        heap_caps_monitor_local_minimum_free_size_start() == ESP_OK;
+}
+
+static void bench_encrypt_end(void)
+{
+    if (!bench_heap_monitor_active) return;
+
+    size_t minimum = heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
+    ESP_ERROR_CHECK(heap_caps_monitor_local_minimum_free_size_stop());
+    bench_heap_monitor_active = false;
+
+    if (bench_encrypt_free_before > minimum) {
+        size_t used = bench_encrypt_free_before - minimum;
+        if (used > bench_peak_encrypt_heap_bytes) {
+            bench_peak_encrypt_heap_bytes = used;
+        }
+    }
+}
+
+static void bench_tx(void)
+{
+    bench_last_tx_us = esp_timer_get_time();
+}
+
+static void bench_echo_received(void)
+{
+    int64_t now = esp_timer_get_time();
+    if (!bench_first_echo_us) {
+        bench_first_echo_us = now;
+        if (bench_peer_added_us) {
+            ESP_LOGI("BENCH", "peer added -> first echo: %.3f ms",
+                     (now - bench_peer_added_us) / 1000.0);
+        }
+    }
+
+    if (bench_last_tx_us) {
+        int64_t rtt = now - bench_last_tx_us;
+        if (rtt >= 0) {
+            bench_rtt_sum_us += (uint64_t)rtt;
+            bench_rtt_count++;
+            if (rtt < bench_rtt_min_us) bench_rtt_min_us = rtt;
+            if (rtt > bench_rtt_max_us) bench_rtt_max_us = rtt;
+        }
+        bench_last_tx_us = 0;
+    }
+
+    bench_echoes++;
+    if (bench_echoes % BENCH_REPORT_EVERY == 0) {
+        int64_t elapsed = now - bench_first_echo_us;
+        if (elapsed > 0) {
+            ESP_LOGI("BENCH", "echoes=%" PRIu64 " throughput=%.2f messages/s",
+                     bench_echoes,
+                     (double)(bench_echoes - 1) * 1000000.0 / (double)elapsed);
+        }
+        if (bench_rtt_count) {
+            ESP_LOGI("BENCH", "RTT samples=%" PRIu32 " min/avg/max=%.3f/%.3f/%.3f ms",
+                     bench_rtt_count, bench_rtt_min_us / 1000.0,
+                     (double)bench_rtt_sum_us / bench_rtt_count / 1000.0,
+                     bench_rtt_max_us / 1000.0);
+        }
+        ESP_LOGI("BENCH", "peak additional heap during encryption=%.3f KiB",
+                 bench_peak_encrypt_heap_bytes / 1024.0);
+    }
+}
+#endif
 
 /*
 Initialize the wifi radio. Communicates over 2.4 GhZ using IEEE 802.11
@@ -217,7 +321,7 @@ static void process_send_event(espnow_communication_params_t *params, espnow_eve
             break;
 
         case SESSION_OK:
-            ESP_LOGI("process_send_event()::SESSION_OK", "Hello from session ok send");
+            // ESP_LOGI("process_send_event()::SESSION_OK", "Hello from session ok send");
             break;
 
         default:
@@ -261,6 +365,9 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
             send_peer.encrypt = false; // set to true to use built in CCMP for espnow
             memcpy(send_peer.peer_addr, peer_mac, ESP_NOW_ETH_ALEN);
             ESP_ERROR_CHECK(esp_now_add_peer(&send_peer));
+#ifdef RUN_BENCHMARKS
+            bench_peer_added();
+#endif
 
             ESP_LOGI("process_recv_event()::AWAIT", "change state to DISCOVER");
             *state = DISCOVER;
@@ -286,6 +393,9 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
             send_peer.encrypt = false; // set to true to use built in CCMP for espnow
             memcpy(send_peer.peer_addr, peer_mac, ESP_NOW_ETH_ALEN);
             ESP_ERROR_CHECK(esp_now_add_peer(&send_peer));
+#ifdef RUN_BENCHMARKS
+            bench_peer_added();
+#endif
 #endif
             // crate auth shared keys and generate encrypted nonce
             if(crypt_make_auth(params->auth_packet, &params->session, device_private_key)) {
@@ -329,10 +439,14 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
             ESP_LOGI("process_recv_event()::AUTH", "Verification succeeded, SESSION_OK!");
 
             *state = SESSION_OK;
+
             // send a single SESSION_OK packet
 
 #if defined(RADIO_CLIENT)
             // encrypt data once to begin ping pong
+#ifdef RUN_BENCHMARKS
+            bench_encrypt_begin();
+#endif
             crypt_data_encrypt(
                 &params->session,
                 params->session.outgoing_counter_initialized
@@ -344,14 +458,17 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
                 sizeof(params->encrypted_packet),
                 &params->encrypted_len
             );
-
+#ifdef RUN_BENCHMARKS
+            bench_encrypt_end();
+            bench_tx();
+#endif
             esp_now_send(params->espnow_peer_addr, params->encrypted_packet, params->encrypted_len);
 #endif
             break;
 
         case SESSION_OK:
             // decrypt the message with the shared key.
-            ESP_LOGI("process_recv_event()::SESSION_OK", "Decrypt debug message");
+            // ESP_LOGI("process_recv_event()::SESSION_OK", "Decrypt debug message");
 
             uint64_t incoming_counter =
                 params->session.incoming_counter_initialized
@@ -370,12 +487,19 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
                 &params->decrypted_len
             );
 
+#ifndef RUN_BENCHMARKS
             ESP_LOGI("process_recv_event::SESSION_OK", "Data: %s", decrypted_message);
+#endif
 
             if (ret == 0)
             {
-
+#ifdef RUN_BENCHMARKS
+                bench_echo_received();
+#endif
                 // ping pong the data
+#ifdef RUN_BENCHMARKS
+                bench_encrypt_begin();
+#endif
                 crypt_data_encrypt(
                     &params->session,
                     params->session.outgoing_counter_initialized
@@ -391,7 +515,10 @@ static void process_recv_event(espnow_communication_params_t *params, espnow_eve
                     sizeof(params->encrypted_packet),
                     &params->encrypted_len
                 );
-
+#ifdef RUN_BENCHMARKS
+                bench_encrypt_end();
+                bench_tx();
+#endif
                 esp_now_send(params->espnow_peer_addr, params->encrypted_packet, params->encrypted_len);
             }
             break;

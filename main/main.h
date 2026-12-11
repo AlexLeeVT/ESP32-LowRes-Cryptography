@@ -14,6 +14,9 @@
 // #define RADIO_CLIENT
 #define RADIO_SERVER
 
+// Enable data collection by uncommenting this line
+#define RUN_BENCHMARKS 
+
 // hardware macros
 #define HIGH 1
 #define LOW 0
