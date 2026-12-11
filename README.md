@@ -86,12 +86,25 @@ ESP32-LowRes-Cryptography
     ├── list_ports.py
     └── monitor.py
 ```
-- [ ]TODO: @krishnaink include descriptions of testing file contents
+### Benchmarking and measurement files
+
+All performance numbers in the report come from a separate ESP-IDF project, `bench_app/`, so the measurement code never changes the protocol firmware in `main/`.
+
+| Path | What it is |
+|---|---|
+| `bench_app/` | Stand-alone benchmark firmware. Flash the same build to both boards; the lower MAC address becomes the initiator and runs the tests, the other board echoes. A build flag picks the configuration: `BENCH_SECURITY=0` (Baseline 1, no encryption), `1` (Baseline 2, ESP-NOW CCMP), `BENCH_CRYPTO=1` (single-board crypto-primitive timing). `bench_app/README.md` has full build and flash steps. |
+| `bench_app/main/bench_app.c` | Two-board tests: 50 connection setups, 1,000 RTT pings at 32 and 250 bytes, 5 s one-way throughput bursts, delivery counts, heap and stack checkpoints. A request with no reply within 100 ms counts as lost. |
+| `bench_app/main/bench_crypto.c` | Single-board timing of the protocol's building blocks: Ascon-AEAD128 encrypt/decrypt at 16/64/128/224 bytes (50 runs each), X25519 keygen and shared secret, Ed25519 keygen, sign and verify of a 96-byte transcript (20 runs each), HKDF-SHA256 (50 runs). |
+| `main/bench_measure.c`, `main/bench_measure.h` | Shared instrumentation used by `bench_app`: heap, minimum-heap and stack-high-water reporting, setup and RTT timers (`esp_timer_get_time()`, 1 µs resolution). Every measurement is printed as one CSV line on the serial console, e.g. `RTT,rtt_32,17,2451`. |
+| `tools/bench_parse.py` | Turns saved serial logs into the markdown results tables (n, mean, median, p95, max per metric, plus throughput and delivery). Python 3 standard library only. |
+| `bench_app/results/` | Raw serial logs (`.txt`) and parsed tables (`.md`) for every run reported: `1board_crypto_*`, `2board_baseline1-noenc_*`, `2board_baseline2-ccmp_*`. The `.md` files are regenerated exactly by `tools/bench_parse.py` from the `.txt` files. |
+
 - [ ]TODO: @yvvychen include descriptions of cryptographic contents
 ## Requirements (OS, language version, GPU, approx. runtime)
 - VSCode with ESP-IDF v6.1 or newer installed on Windows, MAC, or Linux.
     - Install ESP-IDF extension and follow steps
 - 2 x ESP32-S3s
+- For the result parser: Python 3.8 or newer, standard library only (no `pip install` needed).
 ## Setup
 1. Clone the repository 
 ```
@@ -110,13 +123,42 @@ code .
 
 ## How to Run
 ## Reproducing Results
-| Report item | Command | Output file |
-|-------------|---------|-------------|
-| Table II    | python evaluate.py ... | results/table2.csv |
-| Fig. 4      | python plot.py ...     | figures/fig4.pdf   |
+**From the saved logs (no hardware needed).** Run from the repository root:
 
-- [ ] TODO: @krishnaink fill in results
+```sh
+# Report tables: setup time, steady-state data path, RTT spread, success criteria, memory
+python3 tools/bench_parse.py \
+  bench_app/results/2board_baseline1-noenc_2026-11-14.txt \
+  bench_app/results/2board_baseline2-ccmp_2026-11-14.txt
+
+# Report tables: handshake cost by stage, Ascon cost model
+python3 tools/bench_parse.py bench_app/results/1board_crypto_2026-11-14.txt
+```
+
+| Report item | Script | Source log |
+|---|---|---|
+| Success criteria (B1, B2) | `bench_parse.py` | `2board_baseline1-noenc_*.txt`, `2board_baseline2-ccmp_*.txt` |
+| Connection setup time (median, p95, max) | `bench_parse.py` | same |
+| Steady-state data path (RTT, throughput, delivery) | `bench_parse.py` | same |
+| RTT distribution (median, mean, p95, max) | `bench_parse.py` | same |
+| Memory (peak heap) | `bench_parse.py`: `HEAP pre_wifi_init` minus `MINHEAP after_tests` | same |
+| Handshake cost by stage, Ascon cost model | `bench_parse.py` | `1board_crypto_*.txt` |
+
+The parser prints to standard output.
+
+**From new measurements (two ESP32-S3 boards).** Build, flash and run each configuration as described in `bench_app/README.md`, save each board's serial output to a file, then run the parser above on the new files.
+
 ## Expected Output
+`bench_parse.py` prints one markdown table per run. For the saved Baseline 1 log:
+
+```
+| System | Metric | Label | n | mean | median | p95 | max |
+|---|---|---|---|---|---|---|---|
+| 2board_baseline1-noenc_2026-11-14 | HANDSHAKE (us) | setup | 50 | 5744 | 2801 | 12365 | 61833 |
+| 2board_baseline1-noenc_2026-11-14 | RTT (us) | rtt_32 | 1000 | 3228 | 2451 | 9502 | 17992 |
+| 2board_baseline1-noenc_2026-11-14 | TPUT (msgs/s) | tput_32 | 1 | 521 | 521 | 521 | 521 |
+...
+```
 ## Configuration
 In `main.h` configure the embedded device as a `SERVER` or `CLIENT` by defining these macros:
 `#define RADIO_CLIENT`
