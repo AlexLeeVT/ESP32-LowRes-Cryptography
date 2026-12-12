@@ -56,6 +56,19 @@ All performance numbers in the report come from a separate ESP-IDF project, `ben
 | `main/bench_measure.c`, `main/bench_measure.h` | Shared instrumentation used by `bench_app`: heap, minimum-heap and stack-high-water reporting, setup and RTT timers (`esp_timer_get_time()`, 1 µs resolution). Every measurement is printed as one CSV line on the serial console, e.g. `RTT,rtt_32,17,2451`. |
 | `tools/bench_parse.py` | Turns saved serial logs into the markdown results tables (n, mean, median, p95, max per metric, plus throughput and delivery). Python 3 standard library only. |
 | `bench_app/results/` | Raw serial logs (`.txt`) and parsed tables (`.md`) for every run reported: `1board_crypto_*`, `2board_baseline1-noenc_*`, `2board_baseline2-ccmp_*`. The `.md` files are regenerated exactly by `tools/bench_parse.py` from the `.txt` files. |
+| `crypto_main.c` | Core protocol implementation being tested: HELLO/AUTH handshake, Ed25519 transcript signing and verification, X25519 shared-secret derivation, HKDF-SHA256 key schedule, and Ascon data-packet encrypt/decrypt paths. |
+| `crypto_main.h` | Protocol contract used by tests/bench runs: wire-format constants, packet sizes, session state, and function prototypes for handshake/auth/data processing. |
+| `main/ascon/verify_kats.py` | Ascon-AEAD test harness: builds the local C implementation, loads it via `ctypes`, and verifies KAT vectors (including rejection of invalid ciphertexts). |
+| `main/ascon/ascon128_test.json` | Ascon KAT input vectors used by verify_kats.py for AEAD correctness checks. |
+| `main/ascon/ascon_sp800_232_aead128_test.json` | Additional Ascon vector set (SP 800-232 style) for broader AEAD test coverage. |
+| `main/ascon/LWC_AEAD_KAT_128_128.txt` | Legacy text-format Ascon KAT vectors supported by the same verifier. |
+| `main/ascon/ascon_test_output.txt` | Saved output artifact from Ascon test verification runs. |
+| `main/compact25519/test_kats.py` | X25519/Ed25519 correctness harness: compiles compact25519.c, runs bundled KATs and optional Wycheproof vectors, and verifies sign/verify plus shared-secret behavior. |
+| `main/compact25519/X25519_KAT.txt` | Bundled known-answer vectors for X25519 tests. |
+| `main/compact25519/Ed25519_KAT.txt` | Bundled known-answer vectors for Ed25519 tests. |
+| `main/compact25519/Wycheproof_X25519_KAT.txt` | Wycheproof-derived X25519 adversarial/edge-case vectors for robustness validation. |
+| `main/compact25519/Wycheproof_Ed25519_KAT.txt` | Wycheproof-derived Ed25519 adversarial/edge-case vectors for signature validation hardening checks. |
+| `main/compact25519/fetch_wycheproof_kats.py` | Utility that refreshes/normalizes Wycheproof vectors into the local text format consumed by test_kats.py. |
 
 - [ ]TODO: @yvvychen include descriptions of cryptographic contents
 ## Requirements
