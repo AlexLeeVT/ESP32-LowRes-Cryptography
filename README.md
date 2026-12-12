@@ -44,6 +44,12 @@ ESP32-LowRes-Cryptography/
 ```
 ### Main Application
 The main application consists of the custom protocol written in C. `main.h` contains the data structures and necessary includes ways to configure the project. `main.c` integrates our cryptographic solution with espnow. Read more about espnow [here](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/network/esp_now.html).
+
+### Cryptographic Libaries
+This project uses two lightweight cryptatographic libraries designed for embedded systems:
+* Ascon (AEAD128): Provides authenticated encryption with associated data, preserving confidentiality and integrity with low memory and compute overhead. The implementation used in this project is an adapted version of the reference implementation found in the public NIST specification found [here](https://github.com/ascon/ascon-c), with project local adaptions for this ESP32 workflow.
+* compact25519: Provides Curve25519 primitives for key exchange (X25519) and digital signatures (Ed25519), used for secure key establishment and message authentication. This implementation is a heavily modified version of the upstream compact25519 repository found [here](https://github.com/DavyLandman/compact25519).
+
 ### Benchmarking and measurement files
 
 All performance numbers in the report come from a separate ESP-IDF project, `bench_app/`, so the measurement code never changes the protocol firmware in `main/`. 
@@ -70,7 +76,6 @@ All performance numbers in the report come from a separate ESP-IDF project, `ben
 | `main/compact25519/Wycheproof_Ed25519_KAT.txt` | Wycheproof-derived Ed25519 adversarial/edge-case vectors for signature validation hardening checks. |
 | `main/compact25519/fetch_wycheproof_kats.py` | Utility that refreshes/normalizes Wycheproof vectors into the local text format consumed by test_kats.py. |
 
-- [ ]TODO: @yvvychen include descriptions of cryptographic contents
 ## Requirements
 - VSCode with ESP-IDF v6.1 or newer installed on Windows, MAC, or Linux.
     - Install ESP-IDF extension and follow steps
