@@ -120,8 +120,11 @@ git clone https://github.com/AlexLeeVT/ESP32-LowRes-Cryptography.git
 ```
 4. In the toolbar at the bottom, instead of `esp32` select `esp32-s3` with the built-in JTAG confugration.
 5. In the main.h file, choose the radio role as a `CLIENT` or `SERVER`.
-6. Generate two private public key pairs. 
-- [ ] TODO: Have @yvvychen fill in cryptographic generation of keys
+6. Generate two private public key pairs. A script `gen_ed25519_keypair.py` exists in the `main/compact25519` folder, which can by run from the `main` folder with
+```
+python3 compact/gen_ed25519_keypair.py --format c
+```
+This will output three arrays, one for seed, the public key, and the private key.
 7. Place them in the main.h file under `device_private_key` as an array of hexidecimals.
 ## Data / Testbed
 There are no datasets used in this project.
