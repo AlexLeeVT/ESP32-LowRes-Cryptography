@@ -10,12 +10,12 @@
 // cryptography includes
 #include "crypto_main.h"
 
-/* Radio Role */
-// #define RADIO_CLIENT
-#define RADIO_SERVER
+/* Radio Role. Uncomment one or the other, not both. */
+#define RADIO_CLIENT
+// #define RADIO_SERVER
 
 // Enable data collection by uncommenting this line
-#define RUN_BENCHMARKS 
+// #define RUN_BENCHMARKS 
 
 // hardware macros
 #define HIGH 1

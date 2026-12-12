@@ -166,22 +166,24 @@ The parser prints to standard output.
 ## Expected Output
 `bench_parse.py` prints one markdown table per run. For the saved Baseline 1 log:
 
-```
 | System | Metric | Label | n | mean | median | p95 | max |
 |---|---|---|---|---|---|---|---|
 | 2board_baseline1-noenc_2026-11-14 | HANDSHAKE (us) | setup | 50 | 5744 | 2801 | 12365 | 61833 |
 | 2board_baseline1-noenc_2026-11-14 | RTT (us) | rtt_32 | 1000 | 3228 | 2451 | 9502 | 17992 |
 | 2board_baseline1-noenc_2026-11-14 | TPUT (msgs/s) | tput_32 | 1 | 521 | 521 | 521 | 521 |
 ...
-```
 ## Configuration
 In `main.h` configure the embedded device as a `SERVER` or `CLIENT` by defining these macros:
 `#define RADIO_CLIENT`
 OR
 `#define RADIO_SERVER`
+
+Enable the testing metrics by uncommenting `RUN_BENCHMARKS` in `main.h`
+
+Change the packet size by modifying `PLAINTEXT_LEN` in `main.h` up to 250 bytes.
 ## Known Issues and Acknowledgments
 Public key infrastructure (PKI) is out of scope for this project. Instead, keys are provided directly to the device and stored in RAM for use by the cryptographic libraries.
 
-OpenAI used to aid in bugfixing of the main.h and main.c files.
+OpenAI used to aid in bugfixing and writing benchmark code in `main.h` and `main.c` files.
 
 - [ ] TODO: Add references to NIST and library references.
