@@ -124,8 +124,7 @@ git clone https://github.com/AlexLeeVT/ESP32-LowRes-Cryptography.git
 ```
 python3 compact/gen_ed25519_keypair.py --format c
 ```
-This will output three arrays, one for seed, the public key, and the private key.
-7. Place them in the main.h file under `device_private_key` as an array of hexidecimals.
+7. The above command will output arrays, one for the seed, one for the public key, and one for the private key. Place them in the main.h file under `device_private_key` as an array of hexidecimals.
 ## Data / Testbed
 There are no datasets used in this project.
 ## How to Run
