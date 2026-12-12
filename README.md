@@ -182,3 +182,8 @@ Public key infrastructure (PKI) is out of scope for this project. Instead, keys 
 OpenAI used to aid in bugfixing and writing benchmark code in `main.h` and `main.c` files.
 
 - [ ] TODO: Add references to NIST and library references.
+
+## References
+Ascon reference implementation: https://github.com/ascon/ascon-c
+Compact25519 implementation: https://github.com/ascon/ascon-c
+NIST Ascon specification: https://csrc.nist.gov/pubs/sp/800/232/final
