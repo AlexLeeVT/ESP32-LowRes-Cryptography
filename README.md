@@ -181,4 +181,6 @@ Public key infrastructure (PKI) is out of scope for this project. Instead, keys 
 
 OpenAI used to aid in bugfixing and writing benchmark code in `main.h` and `main.c` files.
 
+Portions of the benchmarking code (`tools/bench_parse.py`) were developed with the assistance of Claude Code. All AI-assisted code was reviewed, tested on hardware, and verified by the authors.
+
 - [ ] TODO: Add references to NIST and library references.
